@@ -344,13 +344,12 @@ while true; do
         list_timezones | less || true
         continue
     fi
-    # The live ISO may not ship timezone data; the stage3 does, so only validate when we can
-    if [[ ! -d /usr/share/zoneinfo ]]; then
-        if [[ "$TIMEZONE" =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$ ]]; then
-            warn "No timezone data on this ISO, so $TIMEZONE can't be checked now (it is verified later)."
-            break
-        fi
-    elif [[ -f "/usr/share/zoneinfo/$TIMEZONE" ]]; then
+    # The live ISO's timezone data may be missing or incomplete; the stage3 has the full set.
+    # Accept anything well-formed here and verify it for real inside the chroot.
+    if [[ -f "/usr/share/zoneinfo/$TIMEZONE" ]]; then
+        break
+    elif [[ "$TIMEZONE" =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$ ]]; then
+        warn "Can't verify $TIMEZONE on this ISO; it will be checked after the base system is unpacked."
         break
     fi
     err "Invalid timezone: $TIMEZONE"
