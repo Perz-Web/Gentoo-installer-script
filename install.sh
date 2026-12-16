@@ -5,7 +5,7 @@
 # GPU drivers, optional dual boot, selectable desktop(s) + login manager,
 # optional official binary packages (much faster), reviewable package list.
 set -Eeuo pipefail
- 
+
 # ───────────────────────── Colors & helpers ─────────────────────────
 if [[ -t 1 ]]; then
     RED=$'\e[1;31m'; GREEN=$'\e[1;32m'; YELLOW=$'\e[1;33m'
@@ -14,10 +14,10 @@ if [[ -t 1 ]]; then
 else
     RED=""; GREEN=""; YELLOW=""; BLUE=""; MAGENTA=""; CYAN=""; BOLD=""; DIM=""; RESET=""
 fi
- 
+
 STEP=0
 TOTAL_STEPS=14
- 
+
 banner() {
     printf '%s' "$CYAN"
     cat <<'ART'
@@ -35,7 +35,7 @@ ART
     printf '%s' "$RESET"
     printf '%*s%sBuilt by %sPerz%s\n\n' 24 "" "$DIM" "$BOLD$BLUE" "$RESET"
 }
- 
+
 step()    { STEP=$((STEP + 1)); printf '\n%s[%d/%d]%s %s%s%s\n' "$MAGENTA" "$STEP" "$TOTAL_STEPS" "$RESET" "$BOLD" "$*" "$RESET"; }
 info()    { printf '%s::%s %s\n' "$BLUE" "$RESET" "$*"; }
 ok()      { printf '%s✔%s  %s\n' "$GREEN" "$RESET" "$*"; }
@@ -43,10 +43,10 @@ warn()    { printf '%s!%s  %s\n' "$YELLOW" "$RESET" "$*"; }
 err()     { printf '%s✘%s  %s\n' "$RED" "$RESET" "$*" >&2; }
 die()     { err "$*"; exit 1; }
 ask()     { printf '%s?%s  %s' "$CYAN" "$RESET" "$1"; }
- 
+
 trap 'err "Failed at line $LINENO: $BASH_COMMAND"' ERR
 trap 'unset USER_PASS ROOT_PASS 2>/dev/null || true' EXIT
- 
+
 # in_list NEEDLE ITEM...  → success if NEEDLE is one of the items
 in_list() {
     local needle="$1" item
@@ -56,7 +56,7 @@ in_list() {
     done
     return 1
 }
- 
+
 # yesno "Question" Y|N  → success if the answer is yes
 yesno() {
     local def="$2" hint="[Y/n]" a
@@ -66,7 +66,7 @@ yesno() {
     a="${a:-$def}"
     [[ "$a" =~ ^[Yy] ]]
 }
- 
+
 # choose "Title" DEFAULT_NUMBER OUTPUT_VAR "option 1" "option 2" ...
 # Prints a numbered menu and stores the chosen number (1-based) in OUTPUT_VAR.
 choose() {
@@ -91,7 +91,7 @@ choose() {
         err "Invalid choice."
     done
 }
- 
+
 # Size of the largest unallocated block on a disk, in GiB
 free_gib() {
     local ss first last
@@ -100,7 +100,7 @@ free_gib() {
     last=$(sgdisk -E "$1" | tail -n1)
     echo $(( (last - first + 1) * ss / 1073741824 ))
 }
- 
+
 # fetch URL OUTPUT_FILE   /   fetch_text URL
 fetch() {
     if command -v curl &>/dev/null; then
@@ -118,7 +118,7 @@ fetch_text() {
         wget -qO- "$1"
     fi
 }
- 
+
 # Best-effort clock sync (HTTPS downloads fail if the clock is far off)
 sync_clock() {
     if command -v chronyd &>/dev/null; then
@@ -127,7 +127,7 @@ sync_clock() {
         ntpd -gq &>/dev/null || true
     fi
 }
- 
+
 # Detects common hypervisors from DMI data (no systemd on the Gentoo live ISO)
 detect_virt() {
     local v p
@@ -140,7 +140,7 @@ detect_virt() {
         *)                            echo none ;;
     esac
 }
- 
+
 # ───────────────────────── Package lists ─────────────────────────
 # Global PACKAGES array (category/name atoms). The kernel is handled separately.
 PACKAGES=()
@@ -150,9 +150,9 @@ add_pkgs() {
         if ! in_list "$p" "${PACKAGES[@]}"; then PACKAGES+=("$p"); fi
     done
 }
- 
+
 PKG_RE='^[a-z0-9]+(-[a-z0-9]+)*/[A-Za-z0-9][A-Za-z0-9+_.-]*$'
- 
+
 show_packages() {
     local i n=${#PACKAGES[@]}
     printf '\n%sPackages to install (%d):%s\n' "$BOLD" "$n" "$RESET"
@@ -163,7 +163,7 @@ show_packages() {
     if (( n % 2 != 0 )); then echo ""; fi
     printf '  %sKernel (installed separately):%s %s\n' "$DIM" "$RESET" "$KERNEL_LABEL"
 }
- 
+
 review_packages() {
     local choice input tok p found
     local -a drop new
@@ -228,33 +228,33 @@ review_packages() {
         esac
     done
 }
- 
+
 # ───────────────────────── Pre-flight checks ─────────────────────────
 banner
- 
+
 [[ $EUID -eq 0 ]]                  || die "Run this script as root."
 [[ -d /sys/firmware/efi/efivars ]] || die "Not booted in UEFI mode. This script only supports UEFI."
- 
+
 for tool in sgdisk partprobe lsblk blkid blockdev mkfs.fat tar chroot; do
     command -v "$tool" &>/dev/null || die "Required tool '$tool' is missing. Use the Gentoo amd64 minimal installation CD."
 done
- 
+
 info "Checking internet connection..."
 if ! ping -c 1 -W 3 gentoo.org &>/dev/null; then
     fetch_text "http://distfiles.gentoo.org/" &>/dev/null \
         || die "No internet connection. Connect first (net-setup, or wpa_supplicant / ip)."
 fi
 ok "Online"
- 
+
 info "Syncing the clock..."
 sync_clock
- 
+
 # ───────────────────────── Drive selection ─────────────────────────
 step "Select target drive & install mode"
- 
+
 mapfile -t DISKS < <(lsblk -dpnro NAME,TYPE | awk '$2=="disk"{print $1}')
 [[ ${#DISKS[@]} -gt 0 ]] || die "No disks found."
- 
+
 echo ""
 for i in "${!DISKS[@]}"; do
     d="${DISKS[$i]}"
@@ -264,7 +264,7 @@ for i in "${!DISKS[@]}"; do
         "$YELLOW" "$((i + 1))" "$RESET" "$BOLD" "$d" "$RESET" "$GREEN" "$size" "$RESET" "${model:-unknown}"
 done
 echo ""
- 
+
 while true; do
     ask "Enter choice [1-${#DISKS[@]}]: "
     read -r CHOICE
@@ -275,24 +275,24 @@ while true; do
     err "Invalid choice."
 done
 ok "Selected ${BOLD}$DISK${RESET}"
- 
+
 choose "Installation mode" 1 MODE_CHOICE \
     "Erase entire disk ${DIM}(wipes everything on it)${RESET}" \
     "Dual boot ${DIM}(keep existing partitions, install into free space)${RESET}"
- 
+
 DUAL_BOOT=0
 if (( MODE_CHOICE == 2 )); then DUAL_BOOT=1; fi
- 
+
 ROOT_GIB=0
 ROOT_END="0"
 if (( DUAL_BOOT )); then
     [[ "$(lsblk -dnro PTTYPE "$DISK")" == "gpt" ]] \
         || die "Dual boot needs a GPT-partitioned disk, and $DISK isn't one."
- 
+
     echo ""
     lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTTYPENAME "$DISK"
     echo ""
- 
+
     # Reuse the existing EFI System Partition (never format it, that would break the other OS)
     mapfile -t ESPS < <(lsblk -nrpo NAME,PARTTYPE "$DISK" | awk 'tolower($2)=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1}')
     (( ${#ESPS[@]} > 0 )) || die "No EFI System Partition found on $DISK. Pick the disk your other OS boots from, or use 'Erase entire disk'."
@@ -303,11 +303,11 @@ if (( DUAL_BOOT )); then
         EFI_PART="${ESPS[$((ESP_CHOICE - 1))]}"
     fi
     ok "Will reuse ${BOLD}$EFI_PART${RESET} as the EFI partition"
- 
+
     FREE_GIB=$(free_gib "$DISK")
     (( FREE_GIB >= 20 )) || die "Only ${FREE_GIB} GiB of unallocated space on $DISK (need at least 20). Shrink a partition first (Windows: Disk Management → Shrink Volume), then run this again."
     info "Largest unallocated block: ${BOLD}${FREE_GIB} GiB${RESET}"
- 
+
     while true; do
         ask "Size for Gentoo in GiB [20-${FREE_GIB}, Enter = all free space]: "
         read -r ROOT_GIB
@@ -326,12 +326,12 @@ else
     EFI_PART="${PART_PREFIX}1"
     ROOT_PART="${PART_PREFIX}2"
 fi
- 
+
 # ───────────────────────── System configuration ─────────────────────────
 step "System configuration"
- 
+
 ask "Hostname [Gentoo]: "; read -r HOSTNAME; HOSTNAME="${HOSTNAME:-Gentoo}"
- 
+
 list_timezones() {
     find /usr/share/zoneinfo -type f 2>/dev/null | sed 's|^/usr/share/zoneinfo/||' \
         | grep -E '^[A-Z]' | grep -vE '^(posix|right|Etc)/' | sort
@@ -344,10 +344,18 @@ while true; do
         list_timezones | less || true
         continue
     fi
-    if [[ -f "/usr/share/zoneinfo/$TIMEZONE" ]]; then break; fi
+    # The live ISO may not ship timezone data; the stage3 does, so only validate when we can
+    if [[ ! -d /usr/share/zoneinfo ]]; then
+        if [[ "$TIMEZONE" =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$ ]]; then
+            warn "No timezone data on this ISO, so $TIMEZONE can't be checked now (it is verified later)."
+            break
+        fi
+    elif [[ -f "/usr/share/zoneinfo/$TIMEZONE" ]]; then
+        break
+    fi
     err "Invalid timezone: $TIMEZONE"
 done
- 
+
 LOCALES_FILE=/usr/share/i18n/SUPPORTED
 while true; do
     ask "Locale [en_CA.UTF-8]: "
@@ -360,7 +368,7 @@ while true; do
     if [[ ! -f "$LOCALES_FILE" ]] || awk -v l="$LOCALE" '$1==l{f=1} END{exit !f}' "$LOCALES_FILE"; then break; fi
     err "Invalid locale: $LOCALE"
 done
- 
+
 list_keymaps() {
     find /usr/share/keymaps /usr/share/kbd/keymaps -type f \( -name '*.map' -o -name '*.map.gz' \) 2>/dev/null \
         | sed -E 's|.*/||; s/\.map(\.gz)?$//' | sort -u
@@ -383,13 +391,13 @@ if loadkeys "$KEYMAP" 2>/dev/null; then
 else
     warn "Couldn't apply $KEYMAP to this session (it will still be set on the installed system)."
 fi
- 
+
 ask "Username: "; read -r USERNAME
 while [[ ! "$USERNAME" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; do
     err "Invalid username (lowercase letters, digits, - and _ only)."
     ask "Username: "; read -r USERNAME
 done
- 
+
 read_password() {  # $1 = label, $2 = output variable name
     local pass confirm
     while true; do
@@ -402,28 +410,28 @@ read_password() {  # $1 = label, $2 = output variable name
         err "Passwords do not match or are empty. Try again."
     done
 }
- 
+
 read_password "$USERNAME" USER_PASS
 read_password "root" ROOT_PASS
- 
+
 # ───────────────────────── Gentoo options ─────────────────────────
 step "Init system & build options"
- 
+
 choose "Init system" 1 INIT_CHOICE \
     "OpenRC   ${DIM}(Gentoo's default, simple and fast)${RESET}" \
     "systemd  ${DIM}(what most other distros use)${RESET}"
 INIT="openrc"
 if (( INIT_CHOICE == 2 )); then INIT="systemd"; fi
- 
+
 echo ""
 info "Gentoo normally compiles everything from source (hours for a desktop)."
 info "The official binary package host provides prebuilt packages for most of it."
 BINHOST=0
 if yesno "Use official binary packages where available (much faster)?" Y; then BINHOST=1; fi
- 
+
 MARCH_NATIVE=0
 if yesno "Use -march=native for anything compiled from source?" N; then MARCH_NATIVE=1; fi
- 
+
 CORES=$(nproc)
 MEM_GB=$(awk '/MemTotal/{printf "%d", $2/1048576}' /proc/meminfo)
 JOBS=$(( MEM_GB / 2 ))
@@ -432,16 +440,16 @@ if (( JOBS < 1 ));     then JOBS=1;      fi
 EJOBS=1
 if (( CORES >= 4 && MEM_GB >= 8 )); then EJOBS=2; fi
 ok "Init: ${BOLD}${INIT}${RESET}  |  Binary packages: ${BOLD}$( ((BINHOST)) && echo yes || echo no )${RESET}  |  Build jobs: ${BOLD}${JOBS}${RESET}"
- 
+
 # ───────────────────────── Desktop & login manager ─────────────────────────
 step "Select desktop environment(s) and login manager"
- 
+
 # Add or remove desktops here: key, label, and the packages each one needs.
 DE_KEYS=(plasma gnome xfce cinnamon mate lxqt i3 sway hyprland niri)
- 
+
 # Window managers that only run on Wayland (LightDM and LXDM can't start these)
 WAYLAND_ONLY=(sway hyprland niri)
- 
+
 declare -A DE_LABEL=(
     [plasma]="KDE Plasma"
     [gnome]="GNOME"
@@ -454,7 +462,7 @@ declare -A DE_LABEL=(
     [hyprland]="Hyprland (tiling window manager, Wayland)"
     [niri]="niri (scrollable-tiling window manager, Wayland)"
 )
- 
+
 declare -A DE_PKGS=(
     [plasma]="kde-plasma/plasma-meta kde-apps/konsole kde-apps/kate kde-apps/dolphin"
     [gnome]="gnome-base/gnome gnome-extra/gnome-tweaks"
@@ -467,31 +475,31 @@ declare -A DE_PKGS=(
     [hyprland]="gui-wm/hyprland x11-terms/kitty gui-apps/wofi gui-apps/waybar gui-libs/xdg-desktop-portal-hyprland kde-plasma/polkit-kde-agent dev-qt/qtwayland"
     [niri]="gui-wm/niri x11-terms/alacritty gui-apps/fuzzel gui-apps/waybar sys-apps/xdg-desktop-portal-gnome sys-apps/xdg-desktop-portal-gtk gnome-extra/polkit-gnome"
 )
- 
+
 # Login managers: key order matches the menu numbers below.
 DM_KEYS=(gdm sddm lightdm lxdm)
- 
+
 declare -A DM_LABEL=(
     [gdm]="GDM      (GNOME's login manager)"
     [sddm]="SDDM     (KDE's login manager)"
     [lightdm]="LightDM  (lightweight, works with any desktop)"
     [lxdm]="LXDM     (minimal, X11 only)"
 )
- 
+
 declare -A DM_PKGS=(
     [gdm]="gnome-base/gdm"
     [sddm]="x11-misc/sddm"
     [lightdm]="x11-misc/lightdm x11-misc/lightdm-gtk-greeter"
     [lxdm]="lxde-base/lxdm"
 )
- 
+
 declare -A DM_MAIN=(
     [gdm]="gnome-base/gdm"
     [sddm]="x11-misc/sddm"
     [lightdm]="x11-misc/lightdm"
     [lxdm]="lxde-base/lxdm"
 )
- 
+
 echo ""
 printf '%sDesktop environments & window managers%s\n' "$BOLD" "$RESET"
 for i in "${!DE_KEYS[@]}"; do
@@ -499,19 +507,19 @@ for i in "${!DE_KEYS[@]}"; do
 done
 printf '  %s0)%s %s\n' "$YELLOW" "$RESET" "None (command-line only)"
 echo ""
- 
+
 SELECTED_DES=()
 while true; do
     ask "Choose one or more, e.g. 1 3 (or 0 for none) [1]: "
     read -r DE_INPUT
     DE_INPUT="${DE_INPUT:-1}"
     DE_INPUT="${DE_INPUT//,/ }"
- 
+
     SELECTED_DES=()
     declare -A SEEN=()
     valid=true
     [[ -n "${DE_INPUT//[[:space:]]/}" ]] || valid=false
- 
+
     for n in $DE_INPUT; do
         if [[ "$n" == "0" ]]; then
             # "0" is only valid on its own
@@ -527,26 +535,26 @@ while true; do
         fi
     done
     unset SEEN
- 
+
     if $valid; then break; fi
     err "Invalid selection."
 done
- 
+
 DM="none"
 DM_SERVICE=""
 DE_SUMMARY="None (command-line only)"
 HAS_DE=0
- 
+
 if (( ${#SELECTED_DES[@]} > 0 )); then
     HAS_DE=1
     names=()
     for key in "${SELECTED_DES[@]}"; do names+=("${DE_LABEL[$key]}"); done
     DE_SUMMARY="${names[0]}"
     for name in "${names[@]:1}"; do DE_SUMMARY+=", $name"; done
- 
+
     DM_DEFAULT=1   # GDM is the default login manager
     NONE_NUM=$(( ${#DM_KEYS[@]} + 1 ))
- 
+
     echo ""
     printf '%sLogin manager%s\n' "$BOLD" "$RESET"
     for i in "${!DM_KEYS[@]}"; do
@@ -556,7 +564,7 @@ if (( ${#SELECTED_DES[@]} > 0 )); then
     done
     printf '  %s%d)%s %s\n' "$YELLOW" "$NONE_NUM" "$RESET" "None (log in on the console and start the desktop manually)"
     echo ""
- 
+
     while true; do
         ask "Enter choice [1-${NONE_NUM}] [${DM_DEFAULT}]: "
         read -r DM_CHOICE
@@ -572,7 +580,7 @@ if (( ${#SELECTED_DES[@]} > 0 )); then
         fi
         err "Invalid choice."
     done
- 
+
     # Wayland-only sessions won't show up in LightDM / LXDM
     if [[ "$DM" == "lightdm" || "$DM" == "lxdm" ]]; then
         for key in "${SELECTED_DES[@]}"; do
@@ -584,10 +592,10 @@ if (( ${#SELECTED_DES[@]} > 0 )); then
         done
     fi
 fi
- 
+
 if [[ "$DM" == "none" ]]; then DM_SUMMARY="None"; else DM_SUMMARY="${DM_LABEL[$DM]%% *}"; fi
 ok "Desktop(s): ${BOLD}${DE_SUMMARY}${RESET}  |  Login manager: ${BOLD}${DM_SUMMARY}${RESET}"
- 
+
 # Portage profile: one GNOME or Plasma gets its dedicated profile, anything else the generic desktop one
 PROFILE="default/linux/amd64/23.0"
 if (( HAS_DE )); then
@@ -600,10 +608,10 @@ if (( HAS_DE )); then
     fi
 fi
 if [[ "$INIT" == "systemd" ]]; then PROFILE+="/systemd"; fi
- 
+
 # ───────────────────────── Kernel, filesystem, swap & graphics ─────────────────────────
 step "Kernel, filesystem, swap & graphics"
- 
+
 choose "Kernel" 1 KERNEL_CHOICE \
     "gentoo-kernel-bin  ${DIM}(prebuilt distribution kernel, fastest, recommended)${RESET}" \
     "gentoo-kernel      ${DIM}(distribution kernel compiled on your machine)${RESET}" \
@@ -615,13 +623,13 @@ case "$KERNEL_CHOICE" in
     3) KERNEL_KIND="genkernel"; KERNEL_LABEL="sys-kernel/gentoo-sources + sys-kernel/genkernel" ;;
     4) KERNEL_KIND="zen";       KERNEL_LABEL="sys-kernel/zen-sources + sys-kernel/genkernel" ;;
 esac
- 
+
 choose "Filesystem" 1 FS_CHOICE \
     "ext4   ${DIM}(simple and rock solid)${RESET}" \
     "btrfs  ${DIM}(subvolumes + zstd compression, snapshot-ready)${RESET}"
 FS="ext4"
 if (( FS_CHOICE == 2 )); then FS="btrfs"; fi
- 
+
 # --- Swap (a swap file inside the root filesystem) ---
 if (( DUAL_BOOT )); then
     SWAP_MAX=$(( ROOT_GIB - 15 ))
@@ -631,7 +639,7 @@ fi
 if (( SWAP_MAX > 128 )); then SWAP_MAX=128; fi
 if (( SWAP_MAX < 0 ));   then SWAP_MAX=0;   fi
 SWAP_DEF=$(( SWAP_MAX < 4 ? SWAP_MAX : 4 ))
- 
+
 echo ""
 while true; do
     ask "Swap file size in GB [${SWAP_DEF}] (0 = no swap, max ${SWAP_MAX}): "
@@ -645,7 +653,7 @@ while true; do
 done
 SWAP_FSTAB=""
 if (( SWAP_GB > 0 )); then SWAP_SUMMARY="${SWAP_GB} GB swap file"; else SWAP_SUMMARY="None"; fi
- 
+
 # --- Graphics drivers ---
 GPU_PKGS=()
 VIDEO_CARDS_ARR=()
@@ -655,12 +663,12 @@ GPU_INFO=""
 if command -v lspci &>/dev/null; then
     GPU_INFO=$(lspci -nn | grep -Ei 'vga|3d controller|display controller' || true)
 fi
- 
+
 GPU_VENDORS=()
 if grep -qi 'nvidia' <<<"$GPU_INFO"; then GPU_VENDORS+=(nvidia); fi
 if grep -Eqi 'Advanced Micro Devices|\bAMD\b|\bATI\b|Radeon' <<<"$GPU_INFO"; then GPU_VENDORS+=(amd); fi
 if grep -qi 'intel' <<<"$GPU_INFO"; then GPU_VENDORS+=(intel); fi
- 
+
 echo ""
 printf '%sGraphics%s\n' "$BOLD" "$RESET"
 if (( ${#GPU_VENDORS[@]} == 0 )); then
@@ -669,7 +677,7 @@ else
     while IFS= read -r line; do
         if [[ -n "$line" ]]; then info "Detected: ${line#*: }"; fi
     done <<<"$GPU_INFO"
- 
+
     if yesno "Install drivers for the detected GPU(s)?" Y; then
         gpu_names=()
         for v in "${GPU_VENDORS[@]}"; do
@@ -710,7 +718,7 @@ else
         GPU_SUMMARY="None (skipped)"
     fi
 fi
- 
+
 # --- Virtual machine guest tools ---
 VIRT_PKGS=()
 EXTRA_SERVICES=()
@@ -734,34 +742,34 @@ case "$VIRT" in
         ;;
 esac
 if (( ${#VIRT_PKGS[@]} > 0 )); then info "Virtual machine detected, adding guest tools: ${VIRT_PKGS[*]}"; fi
- 
+
 VIDEO_CARDS="${VIDEO_CARDS_ARR[*]:-}"
 ok "Kernel: ${BOLD}${KERNEL_LABEL}${RESET}  |  Filesystem: ${BOLD}${FS}${RESET}  |  Swap: ${BOLD}${SWAP_SUMMARY}${RESET}  |  Graphics: ${BOLD}${GPU_SUMMARY}${RESET}"
- 
+
 # ───────────────────────── Package review ─────────────────────────
 step "Review packages"
- 
+
 CPU_VENDOR=""
 case "$(grep -m1 vendor_id /proc/cpuinfo | awk '{print $3}')" in
     GenuineIntel) CPU_VENDOR="intel" ;;
     AuthenticAMD) CPU_VENDOR="amd" ;;
 esac
- 
+
 add_pkgs sys-kernel/installkernel sys-kernel/linux-firmware sys-firmware/sof-firmware \
          sys-boot/grub sys-boot/efibootmgr sys-fs/dosfstools net-misc/networkmanager \
          app-editors/nano app-admin/sudo sys-apps/pciutils app-portage/gentoolkit
 if [[ "$INIT" == "openrc" ]]; then add_pkgs app-admin/sysklogd net-misc/chrony; fi
 if [[ "$FS" == "btrfs" ]]; then add_pkgs sys-fs/btrfs-progs; fi
 if (( DUAL_BOOT )); then add_pkgs sys-boot/os-prober sys-fs/ntfs3g; fi
- 
+
 # Install the right CPU microcode automatically (AMD microcode ships inside linux-firmware)
 case "$CPU_VENDOR" in
     intel) add_pkgs sys-firmware/intel-microcode; info "Intel CPU detected, adding intel-microcode" ;;
     amd)   info "AMD CPU detected, microcode comes with linux-firmware" ;;
 esac
- 
+
 add_pkgs "${GPU_PKGS[@]}" "${VIRT_PKGS[@]}"
- 
+
 if (( HAS_DE )); then
     add_pkgs media-libs/mesa www-client/firefox-bin
     if [[ "$INIT" == "openrc" ]]; then add_pkgs sys-auth/elogind sys-apps/dbus; fi
@@ -770,30 +778,30 @@ if (( HAS_DE )); then
         add_pkgs ${DE_PKGS[$key]}
     done
 fi
- 
+
 if [[ "$DM" != "none" ]]; then
     # shellcheck disable=SC2086
     add_pkgs ${DM_PKGS[$DM]}
     if [[ "$INIT" == "openrc" ]]; then add_pkgs gui-libs/display-manager-init; fi
 fi
- 
+
 # Can't be removed in the review (the system wouldn't boot or get online)
 PROTECTED=(sys-kernel/installkernel sys-kernel/linux-firmware sys-boot/grub sys-boot/efibootmgr
            sys-fs/dosfstools net-misc/networkmanager)
 if [[ "$FS" == "btrfs" ]]; then PROTECTED+=(sys-fs/btrfs-progs); fi
- 
+
 # Packages that must be installed before (or together with) the kernel
 EARLY_SET=(sys-kernel/installkernel sys-kernel/linux-firmware sys-firmware/sof-firmware sys-firmware/intel-microcode
            sys-boot/grub sys-boot/efibootmgr sys-boot/os-prober sys-fs/dosfstools sys-fs/btrfs-progs sys-fs/ntfs3g)
- 
+
 review_packages
- 
+
 # If the login manager package was removed, don't try to enable its service
 if [[ -n "$DM_SERVICE" ]] && ! in_list "${DM_MAIN[$DM]}" "${PACKAGES[@]}"; then
     warn "${DM_MAIN[$DM]} was removed from the list, so no login manager will be enabled."
     DM="none"; DM_SERVICE=""; DM_SUMMARY="None"
 fi
- 
+
 # ───────────────────────── Confirmation ─────────────────────────
 if (( DUAL_BOOT )); then
     MODE_SUMMARY="Dual boot (new ${ROOT_GIB} GiB partition, reusing ${EFI_PART})"
@@ -802,7 +810,7 @@ else
 fi
 BIN_SUMMARY="No (compile from source)"
 if (( BINHOST )); then BIN_SUMMARY="Yes (official binhost)"; fi
- 
+
 echo ""
 printf '%s┌──────────────── Summary ────────────────┐%s\n' "$YELLOW" "$RESET"
 printf '  Disk:      %s%s%s\n' "$BOLD" "$DISK" "$RESET"
@@ -824,7 +832,7 @@ printf '  Login mgr: %s\n' "$DM_SUMMARY"
 printf '  Packages:  %d\n' "${#PACKAGES[@]}"
 printf '%s└─────────────────────────────────────────┘%s\n' "$YELLOW" "$RESET"
 echo ""
- 
+
 if (( DUAL_BOOT )); then
     printf '%sNOTE:%s A new partition will be created in free space on %s%s%s. Existing partitions are kept, but back up anything important first.\n' \
         "$YELLOW" "$RESET" "$BOLD" "$DISK" "$RESET"
@@ -837,13 +845,13 @@ else
     read -r CONFIRM
     [[ "$CONFIRM" == "$DISK" ]] || die "Confirmation did not match. Aborting."
 fi
- 
+
 # ───────────────────────── Partitioning ─────────────────────────
 step "Partitioning $DISK"
- 
+
 swapoff -a || true
 umount -R /mnt 2>/dev/null || true
- 
+
 if (( DUAL_BOOT )); then
     before=$(lsblk -nrpo NAME "$DISK" | sort)
     sgdisk -n "0:0:${ROOT_END}" -t 0:8300 -c 0:"GENTOO" "$DISK" >/dev/null
@@ -860,13 +868,13 @@ else
     udevadm settle
     ok "Created EFI (512M) and ROOT partitions"
 fi
- 
+
 step "Formatting & mounting"
- 
+
 if (( ! DUAL_BOOT )); then
     mkfs.fat -F32 "$EFI_PART" >/dev/null
 fi
- 
+
 if [[ "$FS" == "btrfs" ]]; then
     mkfs.btrfs -f -q -L GENTOO "$ROOT_PART"
     mount "$ROOT_PART" /mnt
@@ -876,7 +884,7 @@ if [[ "$FS" == "btrfs" ]]; then
         btrfs subvolume create "/mnt/$sv" >/dev/null
     done
     umount /mnt
- 
+
     BTRFS_OPTS="noatime,compress=zstd"
     mount -o "${BTRFS_OPTS},subvol=@" "$ROOT_PART" /mnt
     mkdir -p /mnt/home /mnt/var/log /mnt/var/cache /mnt/.snapshots
@@ -893,11 +901,11 @@ else
     mkfs.ext4 -F -q -L GENTOO "$ROOT_PART"
     mount "$ROOT_PART" /mnt
 fi
- 
+
 mkdir -p /mnt/boot/efi
 mount "$EFI_PART" /mnt/boot/efi
 ok "Mounted $ROOT_PART ($FS) on /mnt and $EFI_PART on /mnt/boot/efi"
- 
+
 if (( SWAP_GB > 0 )); then
     info "Creating ${SWAP_GB} GB swap file..."
     if [[ "$FS" == "btrfs" ]]; then
@@ -911,20 +919,20 @@ if (( SWAP_GB > 0 )); then
     fi
     ok "Swap file ready (${SWAP_GB} GB)"
 fi
- 
+
 # ───────────────────────── Stage3 ─────────────────────────
 step "Downloading & unpacking the Gentoo stage3"
- 
+
 AUTOBUILDS="https://distfiles.gentoo.org/releases/amd64/autobuilds"
 LATEST_TXT=$(fetch_text "${AUTOBUILDS}/latest-stage3-amd64-${INIT}.txt") \
     || die "Couldn't fetch the stage3 index (check your connection and clock)."
 STAGE_PATH=$(awk '$1 ~ /\.tar\.xz$/ {print $1; exit}' <<<"$LATEST_TXT")
 [[ -n "$STAGE_PATH" ]] || die "Couldn't find a stage3 tarball in the index."
 info "Latest stage3: ${BOLD}${STAGE_PATH##*/}${RESET}"
- 
+
 fetch "${AUTOBUILDS}/${STAGE_PATH}"     /mnt/stage3.tar.xz
 fetch "${AUTOBUILDS}/${STAGE_PATH}.asc" /mnt/stage3.tar.xz.asc
- 
+
 verify_stage3() {
     local keyfile=/usr/share/openpgp-keys/gentoo-release.asc gh
     if ! command -v gpg &>/dev/null || [[ ! -f "$keyfile" ]]; then
@@ -942,12 +950,12 @@ verify_stage3() {
     fi
 }
 verify_stage3
- 
+
 info "Unpacking (this takes a minute)..."
 tar xpf /mnt/stage3.tar.xz -C /mnt --xattrs-include='*.*' --numeric-owner
 rm -f /mnt/stage3.tar.xz /mnt/stage3.tar.xz.asc
 ok "Stage3 unpacked"
- 
+
 # fstab (by UUID; btrfs mounts by subvolume name so snapshots/rollbacks don't break it)
 write_fstab() {
     local ruuid euuid o
@@ -973,7 +981,7 @@ write_fstab() {
     } > /mnt/etc/fstab
 }
 write_fstab
- 
+
 # DNS + chroot mounts
 cp --dereference /etc/resolv.conf /mnt/etc/
 mount --types proc /proc /mnt/proc
@@ -981,7 +989,7 @@ mount --rbind /sys /mnt/sys;  mount --make-rslave /mnt/sys
 mount --rbind /dev /mnt/dev;  mount --make-rslave /mnt/dev
 mount --bind  /run /mnt/run;  mount --make-slave  /mnt/run
 ok "fstab written and chroot mounts ready"
- 
+
 # ───────────────────────── Hand off to the chroot ─────────────────────────
 # Package lists: early (before the kernel) and late (after it)
 : > /mnt/root/pkgs-early.txt
@@ -993,7 +1001,7 @@ for p in "${PACKAGES[@]}"; do
         echo "$p" >> /mnt/root/pkgs-late.txt
     fi
 done
- 
+
 EXTRA_SERVICES_STR="${EXTRA_SERVICES[*]:-}"
 ENV_VARS=(TIMEZONE LOCALE HOSTNAME USERNAME KEYMAP INIT FS DM DM_SERVICE KERNEL_KIND PROFILE VIDEO_CARDS
           BINHOST MARCH_NATIVE DUAL_BOOT NVIDIA_PROPRIETARY EXTRA_SERVICES_STR JOBS EJOBS CPU_VENDOR HAS_DE
@@ -1004,36 +1012,36 @@ ENV_VARS=(TIMEZONE LOCALE HOSTNAME USERNAME KEYMAP INIT FS DM DM_SERVICE KERNEL_
     done
 } > /mnt/root/installer.env
 chmod 600 /mnt/root/installer.env
- 
+
 # Config script is quoted so nothing (especially passwords) gets expanded into it.
 cat > /mnt/root/chroot-setup.sh <<'CHROOT'
 #!/usr/bin/env bash
 set -eo pipefail
- 
+
 source /root/installer.env
 set +e
 source /etc/profile
 set -e
- 
+
 info() { printf '%s::%s %s\n' "$BLUE" "$RESET" "$*"; }
 ok()   { printf '%s✔%s  %s\n' "$GREEN" "$RESET" "$*"; }
 warn() { printf '%s!%s  %s\n' "$YELLOW" "$RESET" "$*"; }
 die()  { printf '%s✘%s  %s\n' "$RED" "$RESET" "$*" >&2; exit 1; }
- 
+
 # --autounmask-continue lets Portage apply the keyword/USE changes a package needs (e.g. newer WMs)
 EMERGE=(emerge --quiet-build --autounmask-continue)
- 
+
 # ── Portage: config, sync, profile, @world ──
 phase_portage() {
     mkdir -p /etc/portage/package.use /etc/portage/package.accept_keywords /etc/portage/package.license /etc/portage/repos.conf
     if [[ ! -e /etc/portage/repos.conf/gentoo.conf && -f /usr/share/portage/config/repos.conf ]]; then
         cp /usr/share/portage/config/repos.conf /etc/portage/repos.conf/gentoo.conf
     fi
- 
+
     if [[ "$MARCH_NATIVE" == 1 ]]; then
         sed -i -E 's/^(COMMON_FLAGS="[^"]*)"/\1 -march=native"/' /etc/portage/make.conf
     fi
- 
+
     local eopts="--jobs=${EJOBS}"
     {
         echo ""
@@ -1043,7 +1051,7 @@ phase_portage() {
         echo 'GRUB_PLATFORMS="efi-64"'
         if [[ -n "$VIDEO_CARDS" ]]; then echo "VIDEO_CARDS=\"${VIDEO_CARDS}\""; fi
     } >> /etc/portage/make.conf
- 
+
     if [[ "$BINHOST" == 1 ]]; then
         mkdir -p /etc/portage/binrepos.conf
         if ! compgen -G '/etc/portage/binrepos.conf/*.conf' >/dev/null; then
@@ -1060,7 +1068,7 @@ phase_portage() {
         fi
     fi
     printf 'EMERGE_DEFAULT_OPTS="%s"\n' "$eopts" >> /etc/portage/make.conf
- 
+
     {
         if [[ "$KERNEL_KIND" == "bin" || "$KERNEL_KIND" == "dist" ]]; then
             echo "sys-kernel/installkernel grub dracut"
@@ -1073,10 +1081,10 @@ phase_portage() {
         echo "net-wireless/wpa_supplicant dbus"
         if [[ "$NVIDIA_PROPRIETARY" == 1 ]]; then echo "x11-drivers/nvidia-drivers kernel-open"; fi
     } > /etc/portage/package.use/installer
- 
+
     info "Syncing the Portage tree..."
     emerge-webrsync
- 
+
     # Drop anything that doesn't exist in the Gentoo repository
     local repo p f
     repo=$(portageq get_repo_path / gentoo)
@@ -1093,21 +1101,21 @@ phase_portage() {
         : > "$f"
         for p in "${keep[@]}"; do echo "$p" >> "$f"; done
     done
- 
+
     info "Selecting profile ${PROFILE}..."
     eselect profile set "$PROFILE" || die "Couldn't select profile $PROFILE."
- 
+
     if [[ "$BINHOST" != 1 ]]; then
         info "Detecting CPU flags..."
         "${EMERGE[@]}" --oneshot app-portage/cpuid2cpuflags
         echo "*/* $(cpuid2cpuflags)" > /etc/portage/package.use/00cpu-flags
     fi
- 
+
     info "Updating @world for the new profile (this can take a while)..."
     "${EMERGE[@]}" --update --deep --newuse @world
     ok "Portage configured"
 }
- 
+
 # ── Firmware, bootloader pieces, kernel ──
 phase_kernel() {
     local early=() src gk=()
@@ -1116,7 +1124,7 @@ phase_kernel() {
         info "Installing firmware, bootloader and filesystem tools..."
         "${EMERGE[@]}" --noreplace "${early[@]}"
     fi
- 
+
     case "$KERNEL_KIND" in
         bin)
             info "Installing the prebuilt distribution kernel..."
@@ -1142,18 +1150,18 @@ phase_kernel() {
             genkernel "${gk[@]}" all
             ;;
     esac
- 
+
     # Modules for NVIDIA etc. build against /usr/src/linux
     if [[ ! -e /usr/src/linux ]] && compgen -G '/usr/src/linux-*' >/dev/null; then
         eselect kernel set 1 || true
     fi
- 
+
     if ! compgen -G '/boot/vmlinuz-*' >/dev/null && ! compgen -G '/boot/kernel-*' >/dev/null; then
         die "No kernel image found in /boot after the kernel install."
     fi
     ok "Kernel installed"
 }
- 
+
 # ── Everything else ──
 phase_packages() {
     local late=()
@@ -1166,7 +1174,7 @@ phase_packages() {
     etc-update --automode -5 &>/dev/null || true
     ok "Packages installed"
 }
- 
+
 enable_svc() {  # name or name|alternative
     local spec="$1" alt
     local -a alts
@@ -1181,12 +1189,13 @@ enable_svc() {  # name or name|alternative
     warn "Couldn't enable $spec"
     return 0
 }
- 
+
 # ── Locale, users, services ──
 phase_system() {
+    [[ -f "/usr/share/zoneinfo/$TIMEZONE" ]] || die "Timezone '$TIMEZONE' doesn't exist. Re-run the installer with a valid one (e.g. America/Toronto)."
     ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
     if [[ "$INIT" == "openrc" ]]; then echo "$TIMEZONE" > /etc/timezone; fi
- 
+
     printf '%s UTF-8\n' en_US.UTF-8 "$LOCALE" | sort -u >> /etc/locale.gen
     locale-gen
     if [[ "$INIT" == "openrc" ]]; then
@@ -1196,7 +1205,7 @@ phase_system() {
         printf 'LANG=%s\n' "$LOCALE" > /etc/locale.conf
     fi
     env-update
- 
+
     # Console keymap
     if [[ "$INIT" == "openrc" ]]; then
         if grep -q '^keymap=' /etc/conf.d/keymaps 2>/dev/null; then
@@ -1207,7 +1216,7 @@ phase_system() {
     else
         echo "KEYMAP=$KEYMAP" > /etc/vconsole.conf
     fi
- 
+
     # Hostname
     if [[ "$INIT" == "openrc" ]]; then
         echo "hostname=\"$HOSTNAME\"" > /etc/conf.d/hostname
@@ -1215,12 +1224,12 @@ phase_system() {
         echo "$HOSTNAME" > /etc/hostname
     fi
     printf '127.0.0.1 localhost\n::1 localhost\n127.0.1.1 %s\n' "$HOSTNAME" > /etc/hosts
- 
+
     if [[ "$INIT" == "systemd" ]]; then
         systemd-machine-id-setup || true
         systemctl preset-all --preset-mode=enable-only &>/dev/null || true
     fi
- 
+
     # User
     local g groups=()
     for g in wheel users audio video usb input plugdev; do
@@ -1230,12 +1239,12 @@ phase_system() {
     mkdir -p /etc/sudoers.d
     echo "%wheel ALL=(ALL:ALL) ALL" > /etc/sudoers.d/wheel
     chmod 440 /etc/sudoers.d/wheel
- 
+
     if [[ "$NVIDIA_PROPRIETARY" == 1 ]]; then
         mkdir -p /etc/modprobe.d
         echo "options nvidia-drm modeset=1" > /etc/modprobe.d/nvidia-drm.conf
     fi
- 
+
     # Services
     enable_svc NetworkManager
     if [[ "$INIT" == "openrc" ]]; then
@@ -1263,13 +1272,13 @@ phase_system() {
     done
     ok "Locale, timezone, keyboard, user and services configured"
 }
- 
+
 # ── GRUB ──
 phase_boot() {
     if [[ "$DUAL_BOOT" == 1 ]]; then
         # No --removable here: that would overwrite the fallback boot file the other OS may rely on
         grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Gentoo
- 
+
         if [[ -x /usr/bin/os-prober ]]; then
             if grep -q '^#\?GRUB_DISABLE_OS_PROBER' /etc/default/grub 2>/dev/null; then
                 sed -i 's/^#\?GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' /etc/default/grub
@@ -1282,15 +1291,15 @@ phase_boot() {
     else
         grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Gentoo --removable
     fi
- 
+
     grub-mkconfig -o /boot/grub/grub.cfg
- 
+
     if [[ "$DUAL_BOOT" == 1 ]] && ! grep -qi 'windows' /boot/grub/grub.cfg; then
         warn "No Windows entry was detected. After booting into Gentoo, run: sudo grub-mkconfig -o /boot/grub/grub.cfg"
     fi
     ok "GRUB installed"
 }
- 
+
 case "${1:-}" in
     portage)  phase_portage ;;
     kernel)   phase_kernel ;;
@@ -1300,20 +1309,20 @@ case "${1:-}" in
     *)        die "Unknown phase: ${1:-}" ;;
 esac
 CHROOT
- 
+
 run_chroot() { chroot /mnt /bin/bash /root/chroot-setup.sh "$1"; }
- 
+
 step "Configuring Portage (sync, profile, @world)"
 run_chroot portage
- 
+
 step "Installing firmware & kernel"
 run_chroot kernel
- 
+
 step "Installing packages"
 run_chroot packages
- 
+
 step "Configuring system"
- 
+
 # Same keyboard layout for X11/Wayland desktops when one exists
 case "$KEYMAP" in
     uk)       XKB_LAYOUT="gb"; XKB_VARIANT="" ;;
@@ -1333,26 +1342,26 @@ if [[ -f "/mnt/usr/share/X11/xkb/symbols/$XKB_LAYOUT" ]]; then
         echo 'EndSection'
     } > /mnt/etc/X11/xorg.conf.d/00-keyboard.conf
 fi
- 
+
 run_chroot system
- 
+
 # Passwords go in over stdin, never on a command line or in a file
 printf 'root:%s\n%s:%s\n' "$ROOT_PASS" "$USERNAME" "$USER_PASS" | chroot /mnt /usr/sbin/chpasswd
 ok "Passwords set"
- 
+
 step "Installing bootloader"
 run_chroot boot
- 
+
 # ───────────────────────── Done ─────────────────────────
 rm -f /mnt/root/chroot-setup.sh /mnt/root/installer.env /mnt/root/pkgs-early.txt /mnt/root/pkgs-late.txt
 unset USER_PASS ROOT_PASS
- 
+
 echo ""
 printf '%s╔════════════════════════════════════╗%s\n' "$GREEN" "$RESET"
 printf '%s║   Installation complete!  🎉       ║%s\n' "$GREEN" "$RESET"
 printf '%s╚════════════════════════════════════╝%s\n' "$GREEN" "$RESET"
 echo ""
- 
+
 ask "Unmount /mnt and reboot now? [y/N]: "
 read -r REBOOT_NOW
 if [[ "$REBOOT_NOW" =~ ^[Yy]$ ]]; then
@@ -1362,4 +1371,3 @@ if [[ "$REBOOT_NOW" =~ ^[Yy]$ ]]; then
 else
     info "Not rebooting. Run ${BOLD}umount -R /mnt && reboot${RESET} when ready."
 fi
- 
