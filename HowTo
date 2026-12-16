@@ -10,7 +10,6 @@ Make sure to include the capital letters.
 
 Alternatively use this:
 
-pacman -Sy git
 git clone https://github.com/Perz-Web/Gentoo-installer-script.git
 cd Gentoo-installer-script
 bash install.sh
